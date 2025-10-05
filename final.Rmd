@@ -1,0 +1,96 @@
+---
+title: "Comparing Water Usage Across Campus"
+author: "Sarah Deschamps, Jianna Pollack, and Maritza Mozo"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, 
+                      warning = FALSE, fig.align = 'center', 
+                      fig.width = 6, fig.height = 3, 
+                      options(scipen=100000))
+```
+
+```{r}
+water <- read.csv("water.csv")
+students <- read.csv("students.csv")
+library(ggplot2)
+library(dplyr)
+theme_set(theme_bw())
+```
+
+## Introduction
+
+This study focuses on water usage across Grinnell College’s campus, with an interest in finding patterns within and between types of buildings. For this particular study, we have two primary research questions: are the usage of the building (dorm, academic, administrative, etc.) and water usage independent, and is there a statistically significant difference between the per capita usage of each dorm cluster.
+
+For this study, we collected data from the Grinnell Office of Sustainability, using their water bill spreadsheet from the past 20 years. The spreadsheet contained information about 30 buildings (excluding the HSSC) from 2020 to 2024, creating 1260 total observations. We also collected information about the cost of each water bill, allowing us to analyze the cost per unit of water. We categorized the buildings in our dataset into the following groups: academic, dorm, food, athletic, language houses, administrative, and project houses. Additionally, we have data regarding the number of students in each dorm from the official Grinnell college website. Since our water data is not strictly restricted by dorm but rather by dorm clusters (North, South, and East campus), we combined the number of students living in each dorm based on the dorm cluster. 
+
+```{r}
+library(knitr)
+library(kableExtra)
+
+categories <- group_by(water, Category) %>% summarize(Buildings = n()/42)
+kab <- kable(categories, caption = "Buildings per Category")
+#kab
+```
+
+```{r}
+students <- students %>% group_by(Locations) %>% summarize(Students = sum(Students),
+                                                           Buildings = n())
+kab <- kable(students, caption = "Students per Campus")
+#kab
+```
+
+## Methods
+
+Our first research question explores the relationship between water usage and type of building. As there is one categorical and one quantitative variable, we will use an ANOVA test to analyze the difference in means, using $\alpha = 0.05$. This will test the following null hypothesis $H_0: \mu_1 = \mu_2 = \mu_3 = \mu_4 = \mu_5 = \mu_6 = \mu_7$.
+
+Our second research question analyzes if there is a statistically significant difference between the per capita water usage between dorm clusters. Again, there is one categorical variable and one quantitative variable. In order to do this, we will use a linear regression and analyze if the coefficients for the categorical variables representing dorm clusters are statistically significant, using $\alpha = 0.05$. This will test the following null hypothesis: $H_0: \beta = 0$.
+
+## Results
+
+The first test uses ANOVA to determine if there is a statistically significant difference in mean water usage across categories. The results are shown below.
+
+```{r}
+aov(Use ~ Category, water) %>% summary()
+```
+
+We performed an ANOVA investigating whether there are differences in the usage means based on category. This resulted in an F statistic of $F = 23.11$ with 6 and 1253 degrees of freedom. This gives a very small p-value less than $2e^{-16}$. From this result, we conclude that the differences in means are statistically significant, and thus we reject our null hypothesis. 
+
+To determine which groups used the most water, we can plot this visually in a bar graph. From this, we can conclude that dorms use the most water on average each month.
+
+```{r, fig.width = 7}
+watergroups <- water %>% group_by(Category)
+ggplot(watergroups, aes(x = Category, y = mean(Use), fill = Category)) + geom_bar(stat = "identity") + scale_fill_brewer(palette = "Set3") 
+```
+
+Our second test uses a linear regression to determine if the per capita water usage differs among dorm clusters. The linear regression is shown below.
+x
+```{r}
+dorms <- water %>% filter(Category=="Dorm") %>% mutate(Locations = case_when(
+  Building == "Norris" ~ "North",
+  Building == "Dibble" ~ "North",
+  Building == "Younker" ~ "North",
+  Building == "Rathje" ~ "East",
+  Building == "Rose" ~ "East",
+  Building == "Kershaw" ~ "East",
+  Building == "Lazier" ~ "East",
+  Building == "Loose" ~ "South",
+  Building == "Cleveland" ~ "South")) 
+dorms <- merge(dorms, students)
+dorms <- dorms %>% group_by(Locations) %>% mutate(usePerCategory = sum(Use))
+dorms$perCapita <- dorms$Use / dorms$Students
+lm(perCapita ~ Locations, dorms) %>% summary()
+```
+
+Our intercept is East Campus. The linear regression found no statistically significant difference between the per capita water usage of East Campus and North Campus, however there seems to be a statistically significant difference between East and South campus. The p-value for North Campus is greater than 0.05, however the p-value for South Campus is greater than 0.05, therefore we reject our null hypothesis. The figure below depicts the difference between each campus. Each point represents the per capita water usage within one month for a dorm cluster. 
+
+```{r, fig.height = 2.3}
+ggplot(dorms, aes(Locations, perCapita, color = Locations)) + 
+  geom_jitter(alpha = 0.5) + 
+  scale_color_brewer(palette = "Dark2")
+```
+
+## Discussion
+
+At the beginning of this study, we asked two questions: are the mean water usage of a building and its category independent, and is the per capita water usage independent from dorm cluster. Based on our results, we have determined that there appears to be an association between water usage and category of building (with dorms using the most water of all categories), and an association between per capita water usage and dorm cluster (South has the highest per capita water usage). The first outcome was slightly surprising, since we expected food to have a larger effect on total water usage for Grinnell. The second outcome was more surprising, since it was not expected that students in South Campus use that much more water than students everywhere else. A possible reason for this outcome might be that the Grinnell website has not been updated to take the forced doubles and forced triples into account, and perhaps South Campus has a higher proportion of those rooms. In further studies, we might explore questions such as: is the cost of water independent from the location of the dorm, does cost change depending on building type, and how does location affect water usage. 
